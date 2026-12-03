@@ -13,135 +13,262 @@ st.set_page_config(
     layout="wide"
 )
 
+st.markdown("""
+    <style>
+    div[data-testid="stProgress"] > div > div > div {
+        background-color: #16A34A;
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
+# Load dataset
+
 # Load dataset
 df = load_data()
 
-# Application title
-st.title("📊 Customer Churn Prediction")
-st.write("Analyze customer behavior and predict customer churn.")
+# Application heading
+st.title("Customer Insights")
+st.write("Understand customer retention and identify churn risk.")
 
-# Display dataset information
-st.subheader("Dataset Overview")
+# Calculate business metrics
+total_customers = len(df)
 
-col1, col2 = st.columns(2)
+churned_customers = (df["Churn"] == "Yes").sum()
+
+retained_customers = (df["Churn"] == "No").sum()
+
+churn_rate = (churned_customers / total_customers) * 100
+
+
+# Customer churn chart
+st.subheader("Customer Retention Overview")
+
+churn_counts = df["Churn"].value_counts().reindex(
+    ["Yes", "No"],
+    fill_value=0
+)
+
+fig = px.bar(
+    x=["Churned", "Retained"],
+    y=churn_counts.values,
+    labels={
+        "x": "Customer Status",
+        "y": "Number of Customers"
+    },
+    color=["Churned", "Retained"],
+    color_discrete_map={
+        "Churned": "#2563EB",
+        "Retained": "#94A3B8"
+    }
+)
+
+fig.update_layout(
+    showlegend=False,
+    height=500,
+    plot_bgcolor="white",
+    paper_bgcolor="white",
+    margin=dict(l=20, r=20, t=20, b=20)
+)
+
+fig.update_traces(
+    width=0.35
+)
+
+col1, col2 = st.columns([1, 1])
 
 with col1:
-    st.metric("Total Customers", df.shape[0])
-
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
 with col2:
-    st.metric("Total Features", df.shape[1])
+    st.subheader("Business Metrics")
+    
+with col2:
+    with st.container(border=True):
+        st.subheader("Business Overview")
 
-# Display dataset
-st.subheader("Customer Dataset")
-st.dataframe(df.head(10), width="stretch")
+        # First row of metrics
+        metric1, metric2 = st.columns(2)
+
+        with metric1:
+            st.metric(
+                "Total Customers",
+                f"{len(df):,}"
+            )
+
+        with metric2:
+            st.metric(
+                "Customers Churned",
+                f"{churn_counts.get('Yes', 0):,}"
+            )
+
+        # Second row of metrics
+        metric3, metric4 = st.columns(2)
+
+        with metric3:
+            st.metric(
+                "Churn Rate",
+                f"{churn_rate:.1f}%"
+            )
+
+        with metric4:
+            st.metric(
+                "Customers Retained",
+                f"{churn_counts.get('No', 0):,}"
+            )
+
+        # Retention progress indicator
+        retention_rate = (retained_customers / total_customers) * 100
+
+        st.divider()
+
+        st.caption("Customer Retention Rate")
+
+        st.progress(
+            int(round(retention_rate))
+        )
+
+        st.write(f"{retention_rate:.1f}% of customers retained")
+
 
 # --------------------------------
 # Exploratory Data Analysis (EDA)
 # --------------------------------
 
-st.header("Exploratory Data Analysis")
 
-st.subheader("Customer Churn Distribution")
+# --------------------------------
+# Customer Analytics
+# --------------------------------
 
-# Count customers in each churn category
+st.header("Customer Analytics")
+
+# Calculate customer metrics
 churn_counts = df["Churn"].value_counts()
 
-# Display the counts
-st.write(churn_counts)
-
-# Calculate churn percentage
-churn_percentage = df["Churn"].value_counts(normalize=True) * 100
-
-# Display churn percentage
-st.subheader("Churn Percentage")
-st.write(churn_percentage)
-
-# Create a bar chart for churn distribution
-
-fig = px.bar(
-    x=churn_counts.index,
-    y=churn_counts.values,
-    labels={
-        "x": "Churn Status",
-        "y": "Number of Customers"
-    },
-    title="Customer Churn Distribution"
+churn_percentage = (
+    df["Churn"].value_counts(normalize=True) * 100
 )
 
-# Display the chart in Streamlit
-st.plotly_chart(fig, use_container_width=True)
-
-# Customer Tenure Analysis
-
-st.subheader("Customer Tenure Analysis")
-
-# Calculate average tenure for each churn category
 tenure_analysis = df.groupby("Churn")["tenure"].mean()
-
-# Display the result
-st.write(tenure_analysis)
-
-# Create a bar chart for average customer tenure
-
-fig = px.bar(
-    x=tenure_analysis.index,
-    y=tenure_analysis.values,
-    labels={
-        "x": "Churn Status",
-        "y": "Average Tenure (Months)"
-    },
-    title="Average Customer Tenure by Churn Status"
-)
-
-# Display the chart
-st.plotly_chart(fig, use_container_width=True)
-
-# Grouping and aggregation
-
-st.subheader("Tenure Statistical Analysis")
 
 tenure_stats = df.groupby("Churn")["tenure"].agg(
     ["mean", "min", "max"]
-)
-
-st.write(tenure_stats)
-
-# Categorical Data Analysis
-
-st.header("Categorical Data Analysis")
-
-st.subheader("Contract Type Distribution")
+).round(1)
 
 contract_counts = df["Contract"].value_counts()
 
-st.write(contract_counts)
+# --------------------------------
+# Section 1: Customer Overview
+# --------------------------------
 
-fig = px.bar(
-    x=contract_counts.index,
-    y=contract_counts.values,
-    labels={
-        "x": "Contract Type",
-        "y": "Number of Records"
-    },
-    title="Contract Type Distribution"
-)
+col1, col2 = st.columns(2)
 
-st.plotly_chart(fig, use_container_width=True)
+with col1:
+    with st.container(border=True):
+        st.subheader("Customer Distribution")
 
-# Data Preprocessing
+        churn_table = pd.DataFrame({
+            "Customer Status": ["Retained", "Churned"],
+            "Customers": [
+                churn_counts.get("No", 0),
+                churn_counts.get("Yes", 0)
+            ],
+            "Percentage": [
+                round(churn_percentage.get("No", 0), 1),
+                round(churn_percentage.get("Yes", 0), 1)
+            ]
+        })
 
-st.header("Data Preprocessing")
+        st.dataframe(
+            churn_table,
+            width="stretch",
+            hide_index=True
+        )
 
-# Check missing values in each column
-missing_values = df.isnull().sum()
+with col2:
+    with st.container(border=True):
+        st.subheader("Average Customer Tenure")
 
-st.subheader("Missing Values")
-st.write(missing_values)
+        fig = px.bar(
+            x=tenure_analysis.index,
+            y=tenure_analysis.values,
+            labels={
+                "x": "Customer Status",
+                "y": "Average Tenure (Months)"
+            },
+            color=tenure_analysis.index,
+            color_discrete_map={
+                "Yes": "#2563EB",
+                "No": "#94A3B8"
+            }
+        )
 
-# Calculate total missing values
-total_missing = df.isnull().sum().sum()
+        fig.update_traces(
+                width=0.35
+        )
 
-st.write("Total Missing Values:", total_missing)
+        fig.update_layout(
+            showlegend=False,
+            margin=dict(l=10, r=10, t=20, b=10),
+            plot_bgcolor="white",
+            paper_bgcolor="white"
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+        
+# --------------------------------
+# Section 2: Contract Analysis
+# --------------------------------
+
+col1, col2 = st.columns(2)
+
+with col1:
+    with st.container(border=True):
+        st.subheader("Contract Distribution")
+
+        contract_table = contract_counts.rename(
+            "Customers"
+        ).reset_index()
+
+        st.dataframe(
+            contract_table,
+            width="stretch",
+            hide_index=True
+        )
+
+
+with col2:
+    with st.container(border=True):
+        st.subheader("Customer Tenure Statistics")
+
+        tenure_table = tenure_stats.reset_index()
+
+        tenure_table.columns = [
+            "Customer Status",
+            "Average Months",
+            "Minimum Months",
+            "Maximum Months"
+        ]
+
+        styled_tenure_table = (
+            tenure_table.style
+                .format({"Average Months": "{:.1f}"})
+                .set_properties(**{"text-align": "center"})
+                .set_table_styles([
+                    {
+                        "selector": "th",
+                        "props": [("text-align", "center")]
+                    }
+                ])
+        )
+
+        st.table(styled_tenure_table)
+
 
 # Handle missing values
 
@@ -534,96 +661,169 @@ st.write("Total Missing Values:", total_missing)
 loaded_pipeline = joblib.load(
     "models/logistic_pipeline.pkl"
 )
-st.success("Saved Pipeline loaded successfully!")
+# st.success("Saved Pipeline loaded successfully!")
 
 # --------------------------------
 # Customer Input Collection
 # --------------------------------
 
-st.header("Customer Information")
+
+# --------------------------------
+# Customer Input Collection
+# --------------------------------
+
+st.header("Predict Customer Churn")
+
+st.write(
+    "Enter the customer details below to estimate their churn risk."
+)
 
 with st.form("customer_form"):
 
-    gender = st.selectbox(
-        "Gender",
-        ["Female", "Male"]
-    )
+    # Section 1: Personal Information
+    st.subheader("1. Personal Information")
 
-    senior_citizen = st.selectbox(
-        "Senior Citizen",
-        [0, 1]
-    )
+    col1, col2 = st.columns(2)
 
-    partner = st.selectbox(
-        "Partner",
-        ["Yes", "No"]
-    )
+    with col1:
+        gender = st.selectbox(
+            "Gender",
+            ["Female", "Male"],
+            index=None,
+            placeholder="Select gender"
+        )
 
-    dependents = st.selectbox(
-        "Dependents",
-        ["Yes", "No"]
-    )
+    with col2:
+        senior_citizen = st.selectbox(
+            "Senior Citizen",
+            ["Yes", "No"],
+            index=None,
+            placeholder="Select an option",
+        )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        partner = st.selectbox(
+            "Partner",
+            ["Yes", "No"],
+            index=None,
+            placeholder="Select an option"
+        )
+
+    with col2:
+        dependents = st.selectbox(
+            "Dependents",
+            ["Yes", "No"],
+            index=None,
+            placeholder="Select an option"
+        )
 
     tenure = st.number_input(
-        "Tenure (Months)",
+        "Customer Tenure (Months)",
         min_value=0,
         max_value=72,
-        value=12
+        value=None,
+        placeholder="Enter tenure"
     )
 
-    phone_service = st.selectbox(
-        "Phone Service",
-        ["Yes", "No"]
-    )
+    # Section 2: Services
+    st.subheader("2. Customer Services")
 
-    multiple_lines = st.selectbox(
-        "Multiple Lines",
-        ["Yes", "No", "No phone service"]
-    )
+    col1, col2 = st.columns(2)
 
-    internet_service = st.selectbox(
-        "Internet Service",
-        ["DSL", "Fiber optic", "No"]
-    )
+    with col1:
+        phone_service = st.selectbox(
+            "Phone Service",
+            ["Yes", "No"],
+            index=None,
+            placeholder="Select an option"
+        )
 
-    online_security = st.selectbox(
-        "Online Security",
-        ["Yes", "No", "No internet service"]
-    )
+    with col2:
+        multiple_lines = st.selectbox(
+            "Multiple Lines",
+            ["Yes", "No", "No phone service"],
+            index=None,
+            placeholder="Select an option"
+        )
 
-    online_backup = st.selectbox(
-        "Online Backup",
-        ["Yes", "No", "No internet service"]
-    )
+    col1, col2 = st.columns(2)
 
-    device_protection = st.selectbox(
-        "Device Protection",
-        ["Yes", "No", "No internet service"]
-    )
+    with col1:
+        internet_service = st.selectbox(
+            "Internet Service",
+            ["DSL", "Fiber optic", "No"],
+            index=None,
+            placeholder="Select internet service"
+        )
 
-    tech_support = st.selectbox(
-        "Tech Support",
-        ["Yes", "No", "No internet service"]
-    )
+    with col2:
+        online_security = st.selectbox(
+            "Online Security",
+            ["Yes", "No", "No internet service"],
+            index=None,
+            placeholder="Select an option"
+        )
 
-    streaming_tv = st.selectbox(
-        "Streaming TV",
-        ["Yes", "No", "No internet service"]
-    )
+    col1, col2 = st.columns(2)
+
+    with col1:
+        online_backup = st.selectbox(
+            "Online Backup",
+            ["Yes", "No", "No internet service"],
+            index=None,
+            placeholder="Select an option"
+        )
+
+    with col2:
+        device_protection = st.selectbox(
+            "Device Protection",
+            ["Yes", "No", "No internet service"],
+            index=None,
+            placeholder="Select an option"
+        )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        tech_support = st.selectbox(
+            "Tech Support",
+            ["Yes", "No", "No internet service"],
+            index=None,
+            placeholder="Select an option"
+        )
+
+    with col2:
+        streaming_tv = st.selectbox(
+            "Streaming TV",
+            ["Yes", "No", "No internet service"],
+            index=None,
+            placeholder="Select an option"
+        )
 
     streaming_movies = st.selectbox(
         "Streaming Movies",
-        ["Yes", "No", "No internet service"]
+        ["Yes", "No", "No internet service"],
+        index=None,
+        placeholder="Select an option"
     )
 
+    # Section 3: Billing and Contract
+    st.subheader("3. Billing & Contract")
+
     contract = st.selectbox(
-        "Contract",
-        ["Month-to-month", "One year", "Two year"]
+        "Contract Type",
+        ["Month-to-month", "One year", "Two year"],
+        index=None,
+        placeholder="Select contract type"
     )
 
     paperless_billing = st.selectbox(
         "Paperless Billing",
-        ["Yes", "No"]
+        ["Yes", "No"],
+        index=None,
+        placeholder="Select an option"
     )
 
     payment_method = st.selectbox(
@@ -633,93 +833,153 @@ with st.form("customer_form"):
             "Mailed check",
             "Bank transfer (automatic)",
             "Credit card (automatic)"
-        ]
+        ],
+        index=None,
+        placeholder="Select payment method"
     )
 
-    monthly_charges = st.number_input(
-        "Monthly Charges",
-        min_value=0.0,
-        value=75.0
-    )
+    col1, col2 = st.columns(2)
 
-    total_charges = st.number_input(
-        "Total Charges",
-        min_value=0.0,
-        value=900.0
-    )
+    with col1:
+        monthly_charges = st.number_input(
+            "Monthly Charges",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter monthly charges"
+        )
+
+    with col2:
+        total_charges = st.number_input(
+            "Total Charges",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter total charges"
+        )
+
+    st.divider()
 
     submit_button = st.form_submit_button(
-        "Submit Customer Information"
+        "Predict Customer Churn",
+        use_container_width=True
     )
+
 
 # --------------------------------
 # Collect Customer Information
 # --------------------------------
 
+
 if submit_button:
 
-    customer_data = pd.DataFrame({
-        "gender": [gender],
-        "SeniorCitizen": [senior_citizen],
-        "Partner": [partner],
-        "Dependents": [dependents],
-        "tenure": [tenure],
-        "PhoneService": [phone_service],
-        "MultipleLines": [multiple_lines],
-        "InternetService": [internet_service],
-        "OnlineSecurity": [online_security],
-        "OnlineBackup": [online_backup],
-        "DeviceProtection": [device_protection],
-        "TechSupport": [tech_support],
-        "StreamingTV": [streaming_tv],
-        "StreamingMovies": [streaming_movies],
-        "Contract": [contract],
-        "PaperlessBilling": [paperless_billing],
-        "PaymentMethod": [payment_method],
-        "MonthlyCharges": [monthly_charges],
-        "TotalCharges": [total_charges]
-    })
+    # Check whether all fields have been completed
+    required_fields = {
+        "Gender": gender,
+        "Senior Citizen": senior_citizen,
+        "Partner": partner,
+        "Dependents": dependents,
+        "Tenure": tenure,
+        "Phone Service": phone_service,
+        "Multiple Lines": multiple_lines,
+        "Internet Service": internet_service,
+        "Online Security": online_security,
+        "Online Backup": online_backup,
+        "Device Protection": device_protection,
+        "Tech Support": tech_support,
+        "Streaming TV": streaming_tv,
+        "Streaming Movies": streaming_movies,
+        "Contract": contract,
+        "Paperless Billing": paperless_billing,
+        "Payment Method": payment_method,
+        "Monthly Charges": monthly_charges,
+        "Total Charges": total_charges
+    }
 
-    st.subheader("Submitted Customer Information")
+    missing_fields = []
 
-    st.dataframe(customer_data)
+    for field, value in required_fields.items():
+        if value is None:
+            missing_fields.append(field)
 
-    # Input validation
-    if tenure < 0 or tenure > 72:
-        st.error("Tenure must be between 0 and 72 months.")
-
-    elif monthly_charges < 0:
-        st.error("Monthly Charges cannot be negative.")
-
-    elif total_charges < 0:
-        st.error("Total Charges cannot be negative.")
+    if missing_fields:
+        st.error(
+            "Please complete all customer information fields."
+        )
 
     else:
-        st.success("Customer information is valid!")
-
-        # Get churn probabilities
-        probabilities = loaded_pipeline.predict_proba(customer_data)
-
-        # Find the probability of churn (Yes)
-        yes_index = list(loaded_pipeline.classes_).index("Yes")
-        churn_probability = probabilities[0][yes_index]
-
-        # Set our decision threshold
-        threshold = 0.30
-        # Make prediction using our threshold
-        if churn_probability >= threshold:
-            prediction = "Yes"
+        if senior_citizen == "Yes":
+            senior_citizen_value = 1
         else:
-            prediction = "No"
+            senior_citizen_value = 0
 
-        st.subheader("Customer Churn Prediction")
-        st.write("Predicted Churn:", prediction)
+        # Prepare customer information
+        customer_data = pd.DataFrame({
+            "gender": [gender],
+            "SeniorCitizen": [senior_citizen_value],
+            "Partner": [partner],
+            "Dependents": [dependents],
+            "tenure": [tenure],
+            "PhoneService": [phone_service],
+            "MultipleLines": [multiple_lines],
+            "InternetService": [internet_service],
+            "OnlineSecurity": [online_security],
+            "OnlineBackup": [online_backup],
+            "DeviceProtection": [device_protection],
+            "TechSupport": [tech_support],
+            "StreamingTV": [streaming_tv],
+            "StreamingMovies": [streaming_movies],
+            "Contract": [contract],
+            "PaperlessBilling": [paperless_billing],
+            "PaymentMethod": [payment_method],
+            "MonthlyCharges": [monthly_charges],
+            "TotalCharges": [total_charges]
+        })
 
-        st.subheader("Prediction Probabilities")
-        st.write(f"Churn Probability: {churn_probability * 100:.2f}%")
-        st.write(f"No Churn Probability: {(1 - churn_probability) * 100:.2f}%")
+        # Input validation
+        if tenure < 0 or tenure > 72:
+            st.error("Tenure must be between 0 and 72 months.")
 
-        st.write("Decision Threshold:", f"{threshold * 100:.0f}%")
+        elif monthly_charges < 0:
+            st.error("Monthly Charges cannot be negative.")
 
+        elif total_charges < 0:
+            st.error("Total Charges cannot be negative.")
 
+        else:
 
+            # Get churn probabilities
+            probabilities = loaded_pipeline.predict_proba(
+                customer_data
+            )
+
+            # Find probability of churn
+            yes_index = list(
+                loaded_pipeline.classes_
+            ).index("Yes")
+
+            churn_probability = probabilities[0][yes_index]
+
+            # Decision threshold
+            threshold = 0.30
+
+            if churn_probability >= threshold:
+                prediction = "Yes"
+            else:
+                prediction = "No"
+
+            # Display prediction
+            st.subheader("Customer Churn Prediction")
+
+            if prediction == "Yes":
+                st.warning("This customer has a higher churn risk.")
+            else:
+                st.success("This customer has a lower churn risk.")
+
+            st.metric(
+                "Churn Probability",
+                f"{churn_probability * 100:.2f}%"
+            )
+
+            st.metric(
+                "Retention Probability",
+                f"{(1 - churn_probability) * 100:.2f}%"
+            )
